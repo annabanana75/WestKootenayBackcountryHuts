@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>West Kootenay Backcountry Huts</title>
+  <link rel="stylesheet" href="https://js.arcgis.com/4.30/esri/themes/light/main.css" />
+  <script src="https://js.arcgis.com/4.30/"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;600&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink:  #1c1814;
+      --ink2: #4a4540;
+      --muted:#8a8278;
+      --rule: #e0dbd2;
+      --bg:   #f7f4ef;
+      --card: #ffffff;
+      --acc:  #6b4f2a;
+      --acc2: #9b7540;
+      --green:#3a6b4a;
+      --blue: #3a6491;
+      --fh:   'Lora', Georgia, serif;
+      --fb:   'Source Sans 3', system-ui, sans-serif;
+      --r:    8px;
+      --sh:   0 2px 12px rgba(0,0,0,.10);
+      --sh2:  0 4px 24px rgba(0,0,0,.14);
+      --hh:   56px;
+      --pw:   340px;
+      --spw:  224px;
+    }
+
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0 }
+    html,body { height:100%; width:100%; font-family:var(--fb); background:var(--bg); color:var(--ink); overflow:hidden }
+
+    /* ── HEADER ── */
+    #hdr { position:absolute; top:0; left:0; right:0; height:var(--hh); background:var(--card); border-bottom:1px solid var(--rule); display:flex; align-items:center; padding:0 16px; gap:14px; z-index:200; box-shadow:0 1px 6px rgba(0,0,0,.07) }
+    #logo { display:flex; align-items:center; gap:9px; flex-shrink:0 }
+    #logo svg { width:28px; height:28px }
+    #logo-t { font-family:var(--fh); font-size:.95rem; color:var(--acc); line-height:1.2 }
+    #logo-t small { display:block; font-family:var(--fb); font-size:.57rem; color:var(--muted); font-weight:400; letter-spacing:.13em; text-transform:uppercase }
+    .vd { width:1px; height:24px; background:var(--rule); flex-shrink:0 }
+    #vtog { display:flex; border:1px solid var(--rule); border-radius:5px; overflow:hidden; flex-shrink:0 }
+    #vtog button { background:var(--bg); border:none; color:var(--muted); padding:5px 14px; font-family:var(--fb); font-size:.75rem; font-weight:600; cursor:pointer; letter-spacing:.06em; transition:all .15s }
+    #vtog button.on { background:var(--acc); color:#fff }
+    #vtog button:hover:not(.on) { background:var(--rule); color:var(--ink) }
+    .lbl { font-size:.67rem; color:var(--muted); letter-spacing:.09em; text-transform:uppercase; white-space:nowrap; flex-shrink:0 }
+    select.sel { background:var(--bg); border:1px solid var(--rule); color:var(--ink); padding:5px 9px; border-radius:5px; font-family:var(--fb); font-size:.76rem; cursor:pointer; outline:none; flex-shrink:0 }
+    select.sel:focus { border-color:var(--acc) }
+    #search-area { margin-left:auto; display:flex; align-items:center; gap:8px; flex-shrink:0 }
+    #hut-dd { min-width:190px; max-width:220px }
+
+    /* ── MAP ── */
+    #viewDiv { position:absolute; top:var(--hh); left:0; right:0; bottom:0 }
+    .esri-popup { display:none !important }
+    .esri-widget { font-family:var(--fb) !important }
+    #nav-hint { position:absolute; bottom:50px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.92); border:1px solid var(--rule); border-radius:20px; padding:5px 14px; font-size:.69rem; color:var(--muted); z-index:50; pointer-events:none; white-space:nowrap; box-shadow:0 1px 5px rgba(0,0,0,.08); display:none }
+    #nav-hint.show { display:block }
+    .esri-ui-bottom-right .esri-navigation-toggle { margin-top:14px !important }
+
+    /* ── RIGHT PANEL COLUMN ── */
+    #right-col { position:absolute; top:calc(var(--hh) + 14px); right:14px; width:var(--spw); display:flex; flex-direction:column; gap:10px; z-index:100; max-height:calc(100vh - var(--hh) - 28px); overflow-y:auto; overflow-x:hidden; scrollbar-width:none }
+    #right-col::-webkit-scrollbar { display:none }
+
+    /* Boundary panel */
+    #bp { background:var(--card); border:1px solid var(--rule); border-radius:var(--r); box-shadow:var(--sh); overflow:hidden; flex-shrink:0 }
+    #bp-hd { padding:10px 13px 9px; border-bottom:1px solid var(--rule); display:flex; align-items:center; gap:7px }
+    #bp-hd svg { width:13px; height:13px; fill:none; stroke:var(--acc); stroke-width:2; flex-shrink:0 }
+    #bp-hd h3 { font-family:var(--fh); font-size:.78rem; color:var(--acc); font-weight:600; letter-spacing:.04em; text-transform:uppercase }
+    #bp-body { padding:10px 13px 12px }
+    .tog-row { display:flex; align-items:center; justify-content:space-between; gap:8px }
+    .tog-label { font-size:.75rem; font-weight:600; color:var(--ink); line-height:1.3 }
+    .tog-sub { font-size:.62rem; color:var(--muted); margin-top:1px }
+    .tog-sw { position:relative; width:34px; height:19px; flex-shrink:0 }
+    .tog-sw input { opacity:0; width:0; height:0; position:absolute }
+    .tog-track { position:absolute; inset:0; background:var(--rule); border-radius:19px; cursor:pointer; transition:background .2s }
+    .tog-sw input:checked + .tog-track { background:var(--acc) }
+    .tog-thumb { position:absolute; top:2px; left:2px; width:15px; height:15px; background:#fff; border-radius:50%; transition:transform .2s; box-shadow:0 1px 3px rgba(0,0,0,.2); pointer-events:none }
+    .tog-sw input:checked ~ .tog-thumb { transform:translateX(15px) }
+
+    /* Layers panel */
+    #sp { background:var(--card); border:1px solid var(--rule); border-radius:var(--r); box-shadow:var(--sh); overflow:hidden; flex-shrink:0 }
+    #sp-hd { padding:10px 13px 9px; border-bottom:1px solid var(--rule); display:flex; align-items:center; gap:7px }
+    #sp-hd svg { width:13px; height:13px; fill:none; stroke:var(--acc); stroke-width:2; flex-shrink:0 }
+    #sp-hd h3 { font-family:var(--fh); font-size:.78rem; color:var(--acc); font-weight:600; letter-spacing:.04em; text-transform:uppercase }
+    #sp-body { padding:8px 13px 13px }
+    .lo { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--rule); cursor:pointer; user-select:none; transition:opacity .15s }
+    .lo:last-of-type { border-bottom:none; padding-bottom:0 }
+    .lo:first-of-type { padding-top:2px }
+    .lo:hover { opacity:.78 }
+    .rc { width:15px; height:15px; border-radius:50%; flex-shrink:0; border:2px solid var(--rule); background:var(--bg); position:relative; transition:border-color .15s }
+    .rc::after { content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:5px; height:5px; border-radius:50%; background:transparent; transition:background .15s }
+    .lo.on .rc { border-color:var(--acc) }
+    .lo.on .rc::after { background:var(--acc) }
+    .lsw { width:11px; height:11px; border-radius:2px; flex-shrink:0 }
+    .li { flex:1; min-width:0 }
+    .ln { font-size:.76rem; font-weight:600; color:var(--ink); line-height:1.2 }
+    .ld { font-size:.63rem; color:var(--muted); margin-top:1px }
+    #sp-leg { margin-top:10px; padding-top:10px; border-top:1px solid var(--rule); display:none }
+    #sp-leg.show { display:block }
+    #sp-leg h4 { font-size:.6rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin-bottom:7px }
+    .lr { display:flex; align-items:center; gap:6px; margin-bottom:5px; font-size:.69rem; color:var(--ink2) }
+    .lrsw { width:11px; height:11px; border-radius:2px; flex-shrink:0; border:1px solid rgba(0,0,0,.12) }
+
+    /* ── INFO PANEL ── */
+    #panel { position:absolute; top:calc(var(--hh) + 14px); left:14px; width:var(--pw); background:var(--card); border:1px solid var(--rule); border-radius:var(--r); box-shadow:var(--sh2); z-index:100; overflow:hidden; max-height:calc(100vh - var(--hh) - 28px); display:flex; flex-direction:column; transition:transform .3s cubic-bezier(.4,0,.2,1),opacity .3s }
+    #panel.h { transform:translateX(calc(-100% - 20px)); opacity:0; pointer-events:none }
+    #pimg-wrap { position:relative; width:100%; height:195px; flex-shrink:0; overflow:hidden; background:#ede9e1 }
+    #pimg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block }
+    #pcls { position:absolute; top:9px; right:9px; z-index:6; width:26px; height:26px; border-radius:50%; background:rgba(255,255,255,.9); border:1px solid rgba(0,0,0,.1); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:.75rem; color:#333; box-shadow:0 1px 4px rgba(0,0,0,.12); transition:background .12s }
+    #pcls:hover { background:#fff }
+    #pbody { padding:15px 17px 20px; overflow-y:auto; flex:1; scrollbar-width:thin; scrollbar-color:var(--rule) transparent }
+    #pname { font-family:var(--fh); font-size:1.18rem; font-weight:600; color:var(--ink); line-height:1.25; margin-bottom:2px }
+    #porg { font-size:.66rem; color:var(--acc2); text-transform:uppercase; letter-spacing:.12em; margin-bottom:12px }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:12px }
+    .st { background:var(--bg); border:1px solid var(--rule); border-radius:6px; padding:8px 10px }
+    .sl { font-size:.58rem; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; margin-bottom:2px }
+    .sv { font-size:.86rem; font-weight:600; color:var(--ink) }
+    hr.r { border:none; border-top:1px solid var(--rule); margin:12px 0 }
+    #pdesc { font-size:.8rem; line-height:1.72; color:var(--ink2); margin-bottom:12px }
+    .ts { margin-bottom:10px }
+    .tsl { font-size:.61rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); margin-bottom:5px }
+    .tags { display:flex; flex-wrap:wrap; gap:4px }
+    .tag { font-size:.68rem; padding:2px 7px; border-radius:3px; font-weight:600 }
+    .tag.s { background:#e7f2ec; color:var(--green); border:1px solid #bcdecb }
+    .tag.w { background:#e5edf5; color:var(--blue); border:1px solid #b6cedf }
+    #pbtn { display:block; width:100%; margin-top:12px; background:var(--acc); color:#fff; border:none; border-radius:6px; padding:10px; text-align:center; font-family:var(--fb); font-size:.76rem; font-weight:600; letter-spacing:.07em; text-transform:uppercase; text-decoration:none; cursor:pointer; transition:background .14s }
+    #pbtn:hover { background:#4e3518 }
+    #pbtn.off { background:var(--bg); color:var(--muted); border:1px solid var(--rule); pointer-events:none }
+
+    /* ── MISC ── */
+    #badge { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.93); border:1px solid var(--rule); border-radius:20px; padding:5px 14px; font-size:.7rem; color:var(--muted); z-index:50; pointer-events:none; white-space:nowrap; box-shadow:0 1px 5px rgba(0,0,0,.07) }
+    #badge strong { color:var(--acc) }
+    #loading { position:absolute; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:500; gap:13px; transition:opacity .5s }
+    #loading.fade { opacity:0; pointer-events:none }
+    #loading svg { width:40px; height:40px; animation:spin 1.5s linear infinite }
+    @keyframes spin { to { transform:rotate(360deg) } }
+    #loading p { font-size:.7rem; color:var(--muted); letter-spacing:.14em; text-transform:uppercase }
+    #intro { position:absolute; inset:0; z-index:600; background:rgba(28,24,20,.5); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; transition:opacity .35s }
+    #intro.fade { opacity:0; pointer-events:none }
+    #intro-box { background:var(--card); border-radius:var(--r); box-shadow:0 12px 48px rgba(0,0,0,.2); width:min(440px,calc(100vw - 40px)); padding:28px 30px; animation:slideUp .3s cubic-bezier(.4,0,.2,1) }
+    @keyframes slideUp { from { transform:translateY(20px); opacity:0 } to { transform:translateY(0); opacity:1 } }
+    #intro-box h2 { font-family:var(--fh); font-size:1.25rem; color:var(--acc); margin-bottom:6px }
+    #intro-box p { font-size:.83rem; line-height:1.72; color:var(--ink2); margin-bottom:14px }
+    #intro-box .note { font-size:.75rem; line-height:1.6; color:var(--muted); border-left:3px solid var(--acc); padding:8px 12px; border-radius:0 5px 5px 0; background:var(--bg); margin-bottom:20px }
+    #intro-box .note a { color:var(--acc) }
+    #intro-go { width:100%; background:var(--acc); color:#fff; border:none; border-radius:6px; padding:11px; font-family:var(--fb); font-size:.78rem; font-weight:600; letter-spacing:.07em; text-transform:uppercase; cursor:pointer; transition:background .14s }
+    #intro-go:hover { background:#4e3518 }
+
+    @media(max-width:700px) {
+      :root { --pw:calc(100vw - 28px); --spw:calc(100vw - 28px) }
+      #right-col { right:14px; top:auto; bottom:14px; max-height:55vh }
+      .lbl { display:none }
+    }
+  </style>
+</head>
+<body>
+
+<div id="intro">
+  <div id="intro-box">
+    <h2>West Kootenay Backcountry Huts</h2>
+    <p>This map shows <strong>26 backcountry huts and cabins</strong> across the West Kootenays — from the Rossland Range to the Purcell Mountains. Click any hut symbol to see its photo, elevation, capacity, seasonal activities, and booking information.</p>
+    <div class="note">⚠ <strong>Safety note:</strong> Slope and aspect layers are derived from a digital elevation model and are for general planning only. Always consult <a href="https://avalanche.ca" target="_blank">Avalanche Canada</a> before entering avalanche terrain.</div>
+    <button id="intro-go">Explore the Map →</button>
+  </div>
+</div>
+
+<div id="loading">
+  <svg viewBox="0 0 24 24" fill="none">
+    <circle cx="12" cy="12" r="10" stroke="#e0dbd2" stroke-width="2.5"/>
+    <path d="M12 2a10 10 0 0 1 10 10" stroke="#6b4f2a" stroke-width="2.5" stroke-linecap="round"/>
+  </svg>
+  <p>Loading West Kootenay Huts</p>
+</div>
+
+<div id="hdr">
+  <div id="logo">
+    <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="16,4 2,28 30,28" fill="none" stroke="#6b4f2a" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="16,10 23,24 9,24" fill="#c4a46b" opacity="0.4"/>
+      <rect x="13.5" y="21" width="5" height="7" rx="1" fill="#6b4f2a"/>
+    </svg>
+    <div id="logo-t">
+      West Kootenay Huts
+      <small>Backcountry Access Guide</small>
+    </div>
+  </div>
+  <div class="vd"></div>
+  <div id="vtog">
+    <button id="b2d" class="on">2D</button>
+    <button id="b3d">3D</button>
+  </div>
+  <span class="lbl">Basemap</span>
+  <select id="bms" class="sel">
+    <option value="custom">Topographic Map</option>
+    <option value="hybrid">Satellite</option>
+  </select>
+  <div id="search-area">
+    <div class="vd"></div>
+    <select id="hut-dd" class="sel">
+      <option value="">— Jump to hut —</option>
+    </select>
+  </div>
+</div>
+
+<div id="viewDiv"></div>
+<div id="nav-hint">🖱 Left-drag: orbit &nbsp;|&nbsp; Right-drag: pan &nbsp;|&nbsp; Scroll: zoom</div>
+
+<div id="right-col">
+  <div id="bp">
+    <div id="bp-hd">
+      <svg viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="2"/></svg>
+      <h3>Boundary</h3>
+    </div>
+    <div id="bp-body">
+      <div class="tog-row">
+        <div>
+          <div class="tog-label">West Kootenay</div>
+          <div class="tog-sub">Region boundary</div>
+        </div>
+        <label class="tog-sw">
+          <input type="checkbox" id="boundary-tog" checked />
+          <div class="tog-track"></div>
+          <div class="tog-thumb"></div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div id="sp">
+    <div id="sp-hd">
+      <svg viewBox="0 0 16 16"><path d="M1 4h14M1 8h14M1 12h14"/></svg>
+      <h3>Layers</h3>
+    </div>
+    <div id="sp-body">
+      <div class="lo on" id="lo-none" data-l="none">
+        <div class="rc"></div>
+        <div class="lsw" style="background:transparent;border:1px solid var(--rule)"></div>
+        <div class="li"><div class="ln">None</div><div class="ld">Basemap only</div></div>
+      </div>
+      <div class="lo" id="lo-slope" data-l="slope">
+        <div class="rc"></div>
+        <div class="lsw" style="background:linear-gradient(135deg,#AAFF00,#FFFF00,#FFAA00,#FF5500,#E600A9,#A80084)"></div>
+        <div class="li"><div class="ln">Slope</div><div class="ld">Steepness in degrees</div></div>
+      </div>
+      <div class="lo" id="lo-aspect" data-l="aspect">
+        <div class="rc"></div>
+        <div class="lsw" style="background:conic-gradient(#0070FF,#BED2FF,#FFFFFF,#FFA77F,#FF5500,#732600,#4E4E4E,#004DA8,#0070FF)"></div>
+        <div class="li"><div class="ln">Aspect</div><div class="ld">Slope direction</div></div>
+      </div>
+      <div id="sp-leg">
+        <h4>Legend</h4>
+        <div id="leg-slope" style="display:none">
+          <div class="lr"><div class="lrsw" style="background:#AAFF00"></div>1° – 14° &nbsp;Gentle</div>
+          <div class="lr"><div class="lrsw" style="background:#FFFF00"></div>15° – 24° &nbsp;Moderate</div>
+          <div class="lr"><div class="lrsw" style="background:#FFAA00"></div>25° – 34° &nbsp;Steep</div>
+          <div class="lr"><div class="lrsw" style="background:#FF5500"></div>35° – 44° &nbsp;Very Steep</div>
+          <div class="lr"><div class="lrsw" style="background:#E600A9"></div>45° – 54° &nbsp;Extreme</div>
+          <div class="lr"><div class="lrsw" style="background:#A80084"></div>55°+ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Very Extreme</div>
+        </div>
+        <div id="leg-aspect" style="display:none">
+          <div class="lr"><div class="lrsw" style="background:#0070FF"></div>N</div>
+          <div class="lr"><div class="lrsw" style="background:#BED2FF"></div>NE</div>
+          <div class="lr"><div class="lrsw" style="background:#FFFFFF;border-color:#ccc"></div>E</div>
+          <div class="lr"><div class="lrsw" style="background:#FFA77F"></div>SE</div>
+          <div class="lr"><div class="lrsw" style="background:#FF5500"></div>S</div>
+          <div class="lr"><div class="lrsw" style="background:#732600"></div>SW</div>
+          <div class="lr"><div class="lrsw" style="background:#4E4E4E"></div>W</div>
+          <div class="lr"><div class="lrsw" style="background:#004DA8"></div>NW</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="panel" class="h">
+  <div id="pimg-wrap">
+    <img id="pimg" src="" alt="" />
+    <button id="pcls" title="Close">✕</button>
+  </div>
+  <div id="pbody">
+    <div id="pname"></div>
+    <div id="porg"></div>
+    <div class="stats">
+      <div class="st"><div class="sl">Elevation</div><div class="sv" id="se">—</div></div>
+      <div class="st"><div class="sl">Capacity</div><div class="sv" id="sc">—</div></div>
+      <div class="st"><div class="sl">Use Type</div><div class="sv" id="su">—</div></div>
+      <div class="st"><div class="sl">Booking</div><div class="sv" id="sb">—</div></div>
+    </div>
+    <hr class="r"/>
+    <div id="pdesc"></div>
+    <div class="ts"><div class="tsl">☀ Summer Activities</div><div class="tags" id="tgs"></div></div>
+    <div class="ts"><div class="tsl">❄ Winter Activities</div><div class="tags" id="tgw"></div></div>
+    <a id="pbtn" href="#" target="_blank" rel="noopener">Book / More Info</a>
+  </div>
+</div>
+
+<div id="badge"><strong>26</strong> backcountry huts · West Kootenays, BC</div>
+
+<script>
+
+// ── CONFIG ──
+const C = {
+  HUTS: "e26caf4bcdb14019bc9d7c98a4095663",
+  MASK: "34adf84e91784cb7851db092aea85591",
+  F: {
+    name:"hut_name", org:"organizati", elev:"ground_ele", cap:"capacity",
+    use:"day_use_or", book:"booking_ur", sum:"summer_act", win:"winter_act",
+    desc:"descriptio", info:"more_info_", img:"Image",
+  },
+  EXT: { xmin:-119.2, ymin:48.4, xmax:-115.4, ymax:51.6, spatialReference:{wkid:4326} },
+};
+
+// ── HUT DESCRIPTIONS ──
+const DESCRIPTIONS = {
+  "Bootys Cabin": "Bootys Cabin is a small volunteer-built day-use warming hut in the Rossland Range Recreation Site, built in 2017 to replace the old Surprise Cabin. Part of a network of free, publicly accessible shelters maintained by the Friends of the Rossland Range, it sits along the Mount Lepsoe cabin loop trail and is equipped with a wood stove. Popular year-round for snowshoeing, cross-country skiing, and ski touring in winter, and hiking in summer.",
+  "Chimo Cabin": "Chimo Cabin is a day-use warming shelter in the Rossland Range Recreation Site, built by the 44th Field Engineer Squadron in partnership with the Friends of the Rossland Range. Its name is a traditional greeting used by the Canadian Military Engineers. Perched on a ridge overlooking Old Glory Mountain and Mount Lepsoe, the cabin is equipped with a wood stove and outhouse. It is part of the Mount Crowe cabin loop, accessed from Strawberry Pass on Highway 3B.",
+  "Crowes Nest Cabin": "Crowes Nest Cabin is a day-use warming hut located in the Rossland Range Recreation Site on the slopes of Mount Crowe. It is part of the Friends of the Rossland Range cabin network and is freely accessible to the public. Equipped with a wood stove, it serves as a shelter stop along ski touring, cross-country skiing, and snowshoeing routes in winter, and hiking trails in summer.",
+  "Eagles Nest Cabin": "Eagles Nest Cabin is a day-use shelter in the Rossland Range Recreation Site, maintained by the Friends of the Rossland Range. It sits at a relatively accessible location on the Mount Lepsoe trail network, making it a popular stop for families, beginners, and those with limited time. The cabin is equipped with a wood stove and is open to free public use year-round.",
+  "Igloo Cabin": "Igloo Cabin is a day-use warming shelter in the Rossland Range Recreation Site, named after the original igloo-style A-frame structure it replaced. A new cabin is currently in progress at the top of the South Fork Murphy Creek drainage. It is part of the Friends of the Rossland Range hut network and is accessed from the Strawberry Pass trail system. Open to free public use year-round.",
+  "Lepsoe Basin Cabin": "Lepsoe Basin Cabin is a day-use shelter on the Mount Lepsoe loop in the Rossland Range Recreation Site. It was among the first new-generation cabins built by the Friends of the Rossland Range and is equipped with a wood stove and outhouse. The cabin sits above Lepsoe Basin with views of the surrounding mountains and is accessible via hiking in summer and ski touring or snowshoeing in winter.",
+  "Mosquito Cabin": "Mosquito Cabin is a day-use warming hut located at the intersection of several trails in the Rossland Range Recreation Site, rebuilt by volunteer Don Liszt and Laura Mackay for the Friends of the Rossland Range. It is one of the more popular stops on the Mount Crowe cabin loop, particularly in winter for skiers, snowshoers, and fat bikers. The new cabin is rodent-proof and equipped with a wood stove.",
+  "Red Dog Cabin": "Red Dog Cabin is one of the older cabins in the Rossland Range Recreation Site and is among the most visited due to its short distance from the Strawberry Pass parking area. Unlike the newer A-frame shelters, it is a conventional log cabin. Maintained by the Friends of the Rossland Range, it is freely accessible and equipped with a wood stove. A popular stop on the Mount Crowe loop.",
+  "Sunspot Cabin": "Sunspot Cabin is a day-use shelter on the Mount Lepsoe trail loop in the Rossland Range Recreation Site. It is maintained by the Friends of the Rossland Range and equipped with a wood stove and outhouse. The cabin is located further into the trail network than Eagles Nest, making it suitable for those looking for a longer outing. Free public access year-round.",
+  "Viewpoint Cabin": "Viewpoint Cabin is the furthest shelter from the trailhead on the Mount Crowe loop in the Rossland Range Recreation Site. It features a beautifully painted door by local artist Jenny Baille. Built by volunteer Rob Richardson and maintained by the Friends of the Rossland Range, the cabin is equipped with a wood stove and offers a great lunch spot. Free public access year-round.",
+  "Copper Mountain Hut": "Copper Mountain Hut is a small backcountry cabin maintained by the Kootenay Mountaineering Club in the Bonnington Range south of Nelson. It sits at approximately 1900m in a basin on the southwest face of Copper Mountain with a sled-free zone around it. The hut sleeps 4, has a wood stove and basic cooking utensils, and requires advance booking through the KMC website ($25/person/night). A key stop on the Bonnington Traverse, a classic hut-to-hut ski tour.",
+  "Grassy Mountain Hut": "Grassy Mountain Hut is a well-known backcountry hut in the Bonnington Range, maintained by the Kootenay Mountaineering Club. Sitting at 1900m in a horseshoe-shaped basin between Grassy and South Grassy Mountains, the original hut was built by the KMC in 1985 and was recently rebuilt in 2020. It has loft sleeping for 6, solar lighting, a wood stove and propane cook stove. Bookable online ($25/person/night, 2-night max). Popular for ski touring on the Bonnington Traverse.",
+  "Huckleberry Hut": "Huckleberry Hut is a cozy log cabin at approximately 1600m in the Bonnington Range near Nelson, maintained by the Kootenay Mountaineering Club. Originally a mining cabin, it has two bunks sleeping 4, a wood stove and basic cooking utensils. It is the easternmost hut on the Bonnington Traverse and can also be accessed independently from the Porto Rico Road off Highway 6. Bookable online ($25/person/night, 3-night max).",
+  "Steed Hut": "Steed Hut is a snug backcountry cabin in the Bonnington Range, built by the KMC in 1995 and located at 2100m near Siwash Mountain, the highest peak in the range. It has a loft sleeping 4 and space for 2 more downstairs, a wood stove and propane cook stove. There is no water at the cabin in any season. The area is popular with snowmobilers. Bookable online ($25/person/night, 3-night max).",
+  "Lost Lake Hut": "Lost Lake Hut is the newest KMC cabin in the Bonnington Range, built in 2023 on the eastern shoulder of Commonwealth Mountain near Lost Lake. At approximately 1859m, it adds a new finish option to the iconic Bonnington Traverse. The hut has loft sleeping, a wood stove and propane cook stove, and solar lighting. Access is primarily via the traverse from Copper Hut. Bookable online ($25/person/night, 3-night max).",
+  "Kokanee Glacier Cabin": "Kokanee Glacier Cabin is the most modern and well-equipped ACC hut in BC, located on the shores of Kaslo Lake in Kokanee Glacier Provincial Park. Opened in 2003, it sleeps 20 and features electricity, running water, flush toilets, and showers — exceptional amenities for a backcountry hut. Ideally situated for summer hiking and scrambling, and accessed by helicopter in winter for ski touring. Bookable through the Alpine Club of Canada; open to members and non-members.",
+  "Silver Spray Cabin": "Silver Spray Cabin is a backcountry hut built in 1994 in the rugged northern section of Kokanee Glacier Provincial Park. It sleeps 10 and is a destination for strong hikers and mountaineers. Access is via the Woodbury trailhead, involving a 7km hike with 1016m of elevation gain (4–6 hours). Winter bookings are not available due to avalanche hazard. Managed by the Alpine Club of Canada; open to members and non-members.",
+  "Woodbury Cabin": "Woodbury Cabin is a historic backcountry hut in Kokanee Glacier Provincial Park, built in 1983–84 on the site of an old mining cabin and declared a provincial heritage site. It sleeps 8 and is accessed via an 8km trail from the Woodbury Creek trailhead with 762m of elevation gain (4–5 hours). The hut has propane cooking and lighting and a wood stove for heat. No winter access. Managed by the Alpine Club of Canada; open to members and non-members.",
+  "Conrad Kain Hut": "Conrad Kain Hut is a major alpine hut in Bugaboo Provincial Park in the Purcell Mountains, managed by the Alpine Club of Canada. Sleeps 35 in a three-storey tongue-and-groove cedar building with a full kitchen, hot and cold water, and electrical outlets. It is North America's premier alpine climbing destination, used as a base for world-class mountaineering and rock climbing on iconic granite spires including Bugaboo, Snowpatch, and Pigeon Spires. Summer only (June–September). Access is a steep 4.6km hike gaining 720m.",
+  "Jumbo Pass Hut": "Jumbo Pass Hut is an East and West Kootenay favourite, built by the Columbia Valley Hut Society in 1997 on the Purcell divide at 2350m, 0.5km north of Jumbo Pass. Sleeps 6 comfortably (8 maximum). Excellent views of Karnak and Jumbo Mountains. Quality hiking, scrambling, and ski touring terrain accessible from the hut. Bookable through the CVHS website. One of the most in-demand backcountry huts in the region (booked ~95% of the year).",
+  "Kingsbury Hut": "Kingsbury Hut is a remote 6-person backcountry cabin in International Basin near the headwaters of Bobbie Burns Creek in the Purcell Mountains, built by the CVHS in 1999. Named posthumously for Mark Kingsbury, president of CMH at the time. It is a challenging destination requiring serious alpine travel and serves experienced recreationalists pursuing mountaineering, ski touring, and exploration of old mining sites. Bookable through the CVHS website.",
+  "McMurdo Cabin": "McMurdo Cabin is a rustic backcountry hut in the Purcell Mountains near Parson, accessible by a short 1.4km walk from road-end. Sleeps 5 (2 double bunks and a short single). It serves as a base for high-country summer travel and ski touring in winter, and is also used as a staging point for travel to the Kingsbury Hut in International Basin. Bookable through the CVHS website.",
+  "Olive Hut": "Olive Hut is a small stone hut perched on the edge of the Catamount Glacier in the Purcell Mountains at 2670m, built in 1991 as a joint project by the BC Forest Service, the Olive family and the CVHS in memory of Peter and Brenda Olive. Sleeps 4. Requires glacier travel experience to access; the hut serves as a high-elevation base for mountaineering, glacier traverses, and ski mountaineering. Undeveloped climbing routes on Bugaboo granite are nearby. Bookable through the CVHS website.",
+  "David White Cabin": "David White Cabin is a CVHS backcountry hut in the Purcell Mountains at 2190m, built in 2001 in memory of David White, an outdoor recreationalist who died in the winter of 2001 near this location. Sleeps 4–6. It overlooks Catamount Glacier and provides access to complex, steep ski terrain and mountaineering objectives above. Route-finding required in summer; two creek crossings may be challenging in high water. Bookable through the CVHS website.",
+  "Lightning Strike Cabin": "Lightning Strike Cabin is a log cabin built in 2016 in the Ripple Ridge alpine recreation area near Kootenay Pass, managed by the Ripple Ridge Recreation Association. Sleeps 8, with a wood stove, propane camp stove, LED lighting and a large indoor picnic table. Located only 50m from Ripple Ridge Cabin, it is the larger of the two and can be reserved at rippleridge.ca. Accessed in about an hour from the Kootenay Pass parking lot year-round.",
+  "Ripple Ridge Cabin": "Ripple Ridge Cabin is the original backcountry shelter at the Ripple Ridge Recreation Site near Kootenay Pass, managed by the Ripple Ridge Recreation Association. Sleeps 6, with a wood stove, propane camp stove, foam mattresses and a great view of the Selkirks. It sits just outside Stagleap Provincial Park at 1950m and can be reached in about an hour from the Kootenay Pass parking lot. Popular with ski tourers, snowshoers and hikers. Bookable at rippleridge.ca.",
+};
+
+// ── HUT ICON ──
+// White circle backdrop with brown cabin silhouette, baked into the SVG so both
+// PictureMarkerSymbol (2D) and point-3d icon (3D) use the same asset.
+function makeHutSVG(sizePx) {
+  const s = sizePx, cx = s / 2, cy = s / 2, r = s / 2 - 1, sc = s / 32;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">
+  <circle cx="${cx}" cy="${cy}" r="${r}" fill="white" stroke="#c8bfb0" stroke-width="1.2"/>
+  <g transform="translate(${cx},${cy}) scale(${sc * 0.62}) translate(-16,-16)">
+    <polygon points="16,1 0,14 32,14" fill="#6b4f2a" stroke="none"/>
+    <rect x="3" y="13" width="26" height="17" rx="1" fill="#6b4f2a" stroke="none"/>
+    <rect x="13" y="20" width="6" height="10" rx="0.8" fill="white" opacity="0.95"/>
+    <rect x="5"  y="16" width="5" height="4"  rx="0.5" fill="white" opacity="0.7"/>
+    <rect x="22" y="16" width="5" height="4"  rx="0.5" fill="white" opacity="0.7"/>
+  </g>
+</svg>`;
+}
+
+function svgToDataURI(svg) {
+  return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+}
+
+const HUT_URI = svgToDataURI(makeHutSVG(32));
+
+// ── RENDERERS ──
+// MapView requires PictureMarkerSymbol; SceneView requires point-3d icon.
+// The correct renderer is applied on load and swapped on view toggle.
+const SIZE_STOPS = [
+  { value: 2000000, size: 14 },
+  { value:  500000, size: 20 },
+  { value:  100000, size: 26 },
+  { value:   20000, size: 32 },
+  { value:    5000, size: 40 },
+];
+
+function make2DRenderer() {
+  return {
+    type: "simple",
+    symbol: { type:"picture-marker", url:HUT_URI, width:"30px", height:"30px" },
+    visualVariables: [{ type:"size", valueExpression:"$view.scale", stops:SIZE_STOPS }]
+  };
+}
+
+function make3DRenderer() {
+  return {
+    type: "simple",
+    symbol: {
+      type: "point-3d",
+      symbolLayers: [{ type:"icon", size:50, resource:{ href:HUT_URI }, outline:{ color:[0,0,0,0], size:0 } }]
+    },
+    visualVariables: [{ type:"size", valueExpression:"$view.scale", stops:SIZE_STOPS }]
+  };
+}
+
+// ── MAP INIT ──
+require([
+  "esri/Map","esri/views/MapView","esri/views/SceneView",
+  "esri/layers/FeatureLayer","esri/layers/MapImageLayer","esri/layers/VectorTileLayer",
+  "esri/layers/GraphicsLayer","esri/Graphic","esri/symbols/SimpleMarkerSymbol",
+  "esri/Basemap",
+  "esri/widgets/Zoom","esri/widgets/Home","esri/widgets/ScaleBar",
+  "esri/widgets/Compass","esri/widgets/NavigationToggle",
+], function(
+  Map, MapView, SceneView,
+  FeatureLayer, MapImageLayer, VectorTileLayer,
+  GraphicsLayer, Graphic, SimpleMarkerSymbol,
+  Basemap,
+  Zoom, Home, ScaleBar, Compass, NavigationToggle
+) {
+
+  const boundaryFL = new FeatureLayer({
+    portalItem:{ id:C.MASK }, popupEnabled:false, listMode:"hide"
+  });
+
+  const slopeFL = new MapImageLayer({
+    url: "https://gis-sandbox.ad.selkirk.ca/arcgis/rest/services/ASchneider/Slope_WK/MapServer",
+    visible: false, opacity: 0.8
+  });
+
+  const aspectFL = new MapImageLayer({
+    url: "https://gis-sandbox.ad.selkirk.ca/arcgis/rest/services/ASchneider/Aspect_WK/MapServer",
+    visible: false, opacity: 0.8
+  });
+
+  const hutsFL = new FeatureLayer({
+    portalItem: { id:C.HUTS }, outFields:["*"], popupEnabled:false,
+    renderer: make2DRenderer()
+  });
+
+  const highlightGL = new GraphicsLayer({ listMode:"hide" });
+
+  const customBasemap = new Basemap({
+    baseLayers: [ new VectorTileLayer({ portalItem:{ id:"dacda263f79b4011ae82f987c575d142" } }) ],
+    title: "Topographic Map"
+  });
+
+  const map = new Map({
+    basemap: customBasemap,
+    ground: "world-elevation",
+    layers: [ slopeFL, aspectFL, boundaryFL, hutsFL, highlightGL ]
+  });
+
+  const mv = new MapView({
+    map, container:"viewDiv", extent:C.EXT,
+    constraints:{ minZoom:7, maxZoom:18, rotationEnabled:false },
+    ui:{ components:[] }
+  });
+
+  const sv = new SceneView({
+    map, container:null, viewingMode:"local",
+    camera:{ position:{ longitude:-117.15, latitude:49.2, z:90000 }, heading:0, tilt:60 },
+    qualityProfile:"high",
+    constraints:{ altitude:{ min:100 }, tilt:{ max:179.99 } },
+    ui:{ components:[] },
+    environment:{
+      atmosphere:{ quality:"high" },
+      lighting:{ date:new Date("June 21 2024 14:00:00"), directShadowsEnabled:true }
+    }
+  });
+
+  let AV = mv;
+
+  // ── WIDGETS ──
+  function mountWidgets(v) {
+    v.ui.add(new Zoom({ view:v }), "bottom-right");
+    v.ui.add(new Home({ view:v }), "bottom-right");
+    if (v.type === "2d") {
+      v.ui.add(new ScaleBar({ view:v, unit:"metric" }), "bottom-left");
+    } else {
+      v.ui.add(new Compass({ view:v }), "bottom-right");
+      const nt = new NavigationToggle({ view:v });
+      v.ui.add(nt, "bottom-right");
+      nt.toggle();
+      nt.when(() => { if (nt.container) nt.container.style.marginTop = "14px"; });
+    }
+  }
+
+  mv.when(() => {
+    mountWidgets(mv);
+    document.getElementById("loading").classList.add("fade");
+    setTimeout(() => { document.getElementById("loading").style.display = "none"; }, 550);
+    loadHuts();
+    document.getElementById("intro-go").addEventListener("click", () => {
+      const el = document.getElementById("intro");
+      el.classList.add("fade");
+      setTimeout(() => { el.style.display = "none"; }, 370);
+    });
+  });
+
+  sv.when(() => mountWidgets(sv));
+
+  // ── VIEW TOGGLE ──
+  function switchTo(mode) {
+    if ((mode === "2d") === (AV.type === "2d")) return;
+    const vp = AV.viewpoint?.clone();
+    AV.container = null;
+    if (mode === "2d") {
+      hutsFL.renderer = make2DRenderer();
+      if (vp) mv.viewpoint = vp;
+      mv.container = "viewDiv"; AV = mv;
+      document.getElementById("b2d").classList.add("on");
+      document.getElementById("b3d").classList.remove("on");
+      document.getElementById("nav-hint").classList.remove("show");
+    } else {
+      hutsFL.renderer = make3DRenderer();
+      if (vp) sv.viewpoint = vp;
+      sv.container = "viewDiv"; AV = sv;
+      document.getElementById("b3d").classList.add("on");
+      document.getElementById("b2d").classList.remove("on");
+      const hint = document.getElementById("nav-hint");
+      hint.classList.add("show");
+      setTimeout(() => hint.classList.remove("show"), 5000);
+    }
+    reClick();
+    closePanel();
+  }
+
+  document.getElementById("b2d").onclick = () => switchTo("2d");
+  document.getElementById("b3d").onclick = () => switchTo("3d");
+
+  // ── BASEMAP TOGGLE ──
+  document.getElementById("bms").onchange = e => {
+    map.basemap = e.target.value === "custom" ? customBasemap : Basemap.fromId(e.target.value);
+  };
+
+  // ── BOUNDARY TOGGLE ──
+  document.getElementById("boundary-tog").addEventListener("change", function() {
+    boundaryFL.visible = this.checked;
+  });
+
+  // ── LAYER RADIO ──
+  let curLayer = "none";
+  document.querySelectorAll(".lo").forEach(opt => {
+    opt.addEventListener("click", () => {
+      const target = opt.dataset.l;
+      if (target === curLayer) return;
+      document.querySelectorAll(".lo").forEach(o => o.classList.remove("on"));
+      slopeFL.visible = false;
+      aspectFL.visible = false;
+      ["leg-slope","leg-aspect"].forEach(id => document.getElementById(id).style.display = "none");
+      document.getElementById("sp-leg").classList.remove("show");
+      curLayer = target;
+      if (target === "slope") {
+        opt.classList.add("on"); slopeFL.visible = true;
+        document.getElementById("leg-slope").style.display = "block";
+        document.getElementById("sp-leg").classList.add("show");
+      } else if (target === "aspect") {
+        opt.classList.add("on"); aspectFL.visible = true;
+        document.getElementById("leg-aspect").style.display = "block";
+        document.getElementById("sp-leg").classList.add("show");
+      } else {
+        document.getElementById("lo-none").classList.add("on");
+      }
+    });
+  });
+
+  // ── MAP CLICK → HUT PANEL ──
+  let CH = null;
+  function reClick() {
+    if (CH) { CH.remove(); CH = null; }
+    CH = AV.on("click", async evt => {
+      const hit = await AV.hitTest(evt, { include:hutsFL });
+      if (hit.results.length > 0) {
+        const g = hit.results[0].graphic;
+        showHighlight(g.geometry);
+        showPanel(g.attributes);
+        AV.goTo({ target:g.geometry, zoom:12 }, { duration:650 });
+      } else {
+        clearHighlight();
+        closePanel();
+      }
+    });
+  }
+  mv.when(() => reClick());
+
+  function showHighlight(geo) {
+    highlightGL.removeAll();
+    highlightGL.add(new Graphic({
+      geometry: geo,
+      symbol: new SimpleMarkerSymbol({
+        style:"circle", color:[107,79,42,0.15], size:"38px",
+        outline:{ color:[107,79,42,0.85], width:2 }
+      })
+    }));
+  }
+  function clearHighlight() { highlightGL.removeAll(); }
+
+  // ── HUT DROPDOWN ──
+  let allHuts = [];
+  async function loadHuts() {
+    try {
+      const q = await hutsFL.queryFeatures({ where:"1=1", outFields:["*"], returnGeometry:true });
+      allHuts = q.features
+        .map(f => ({ name:f.attributes[C.F.name]||"", geometry:f.geometry, attributes:f.attributes }))
+        .sort((a,b) => a.name.localeCompare(b.name));
+      const dd = document.getElementById("hut-dd");
+      allHuts.forEach((h,i) => {
+        const o = document.createElement("option");
+        o.value = i; o.textContent = h.name; dd.appendChild(o);
+      });
+    } catch(e) { console.warn("Hut query failed:", e); }
+  }
+
+  document.getElementById("hut-dd").onchange = function() {
+    const i = parseInt(this.value); if (isNaN(i)) return;
+    const h = allHuts[i];
+    showHighlight(h.geometry); showPanel(h.attributes);
+    AV.goTo({ target:h.geometry, zoom:12 }, { duration:700 });
+    this.value = "";
+  };
+
+  // ── INFO PANEL ──
+  function showPanel(a) {
+    const f = C.F;
+    const img = document.getElementById("pimg");
+    img.onload = img.onerror = null;
+    img.src = (a[f.img] || "").trim();
+    document.getElementById("pname").textContent = a[f.name] || "—";
+    document.getElementById("porg").textContent  = a[f.org]  || "";
+    document.getElementById("se").textContent = a[f.elev] ? a[f.elev]+" m" : "—";
+    document.getElementById("sc").textContent = a[f.cap]  ? a[f.cap]+" persons" : "—";
+    document.getElementById("su").textContent = a[f.use]  || "—";
+    const bu = a[f.book] || "";
+    const hb = bu.startsWith("http");
+    const sbe = document.getElementById("sb");
+    sbe.textContent = hb ? "✓ Available" : "No booking";
+    sbe.style.color = hb ? "var(--green)" : "var(--muted)";
+    document.getElementById("pdesc").textContent = DESCRIPTIONS[a[f.name]] || a[f.desc] || "";
+    mkTags("tgs", a[f.sum], "s");
+    mkTags("tgw", a[f.win], "w");
+    const btn  = document.getElementById("pbtn");
+    const dest = (a[f.info] || bu || "").trim();
+    if (dest.startsWith("http")) {
+      btn.href = dest; btn.textContent = hb ? "Book Now →" : "More Info →"; btn.classList.remove("off");
+    } else {
+      btn.href = "#"; btn.textContent = "No Booking Required"; btn.classList.add("off");
+    }
+    document.getElementById("panel").classList.remove("h");
+  }
+
+  function mkTags(id, raw, cls) {
+    const el = document.getElementById(id); el.innerHTML = "";
+    if (!raw) return;
+    raw.split(",").forEach(t => {
+      t = t.trim(); if (!t) return;
+      const s = document.createElement("span");
+      s.className = "tag " + cls;
+      s.textContent = t.replace(/_/g," ").replace(/\b\w/g, c => c.toUpperCase());
+      el.appendChild(s);
+    });
+  }
+
+  function closePanel() {
+    document.getElementById("panel").classList.add("h");
+    clearHighlight();
+  }
+  document.getElementById("pcls").onclick = closePanel;
+
+}); // end require
+</script>
+</body>
+</html>
